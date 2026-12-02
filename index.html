@@ -13,7 +13,7 @@
   --bg:#0c1020;--bg2:#131a36;--card:#1a2247;--line:#2c3668;--chalk:#e9edf8;--dim:#8f9acb;
   --gold:#ffc83d;--curse:#b36bff;
   --p1:#ff6a3d;--p2:#3cc8ff;--p3:#b4f23c;--p4:#ff7ad9;
-  --common:#8f9acb;--uncommon:#46d68a;--rare:#4aa8ff;--epic:#b980ff;--legendary:#ffc83d;--mythic:#ff5470;
+  --common:#8f9acb;--uncommon:#46d68a;--rare:#4aa8ff;--trash:#6b7280;--legendary:#ffc83d;--mythic:#ff5470;
   --disp:"Big Shoulders Display","Barlow Condensed","Arial Narrow",Impact,sans-serif;
   --body:"Barlow","Segoe UI",system-ui,sans-serif;
 }
@@ -98,6 +98,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .luck-slider::-moz-range-track{height:.8rem;border-radius:1rem;background:linear-gradient(90deg,#3cc8ff,#ffc83d,#ff5470);border:.08rem solid rgba(255,255,255,.18)}
 .luck-slider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:2.25rem;height:2.25rem;margin-top:-.78rem;border-radius:50%;background:#fff;border:.28rem solid var(--gold);box-shadow:0 .15rem .6rem #0009}
 .luck-slider::-moz-range-thumb{width:1.8rem;height:1.8rem;border-radius:50%;background:#fff;border:.28rem solid var(--gold);box-shadow:0 .15rem .6rem #0009}
+.setup-btns{display:flex;gap:.6rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.uchip{display:flex;align-items:center;gap:.5rem;min-height:3.2rem;padding:.4rem .9rem;border-radius:2rem;background:#252d56;border:.15rem solid #3b4680;color:var(--dim);font-size:1.1rem;font-weight:700;text-decoration:line-through;opacity:.65}
+.uchip small{font-size:.85rem;opacity:.8}
+.uchip.on{background:#1f6b55;border-color:#46d68a;color:#fff;text-decoration:none;opacity:1}
+.uchip:active{transform:scale(.96)}
 .setup-actions{display:flex;justify-content:center;gap:.8rem;flex-wrap:wrap}
 /* ═══ AVATAR / CARD ═══ */
 .av{--h:200;position:relative;width:var(--s,5rem);height:var(--s,5rem);border-radius:.9rem;overflow:hidden;flex-shrink:0;background:linear-gradient(150deg,hsl(var(--h) 55% 46%),hsl(calc(var(--h) + 40) 60% 24%));display:grid;place-items:center}
@@ -119,9 +125,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .mini .nm{font-size:1.5rem}
 .mini .foil{font-size:1rem;padding:.2rem .6rem}
 .mini .card{padding:.55rem;gap:.5rem}
-.r-common{--rc:var(--common)}.r-uncommon{--rc:var(--uncommon)}.r-rare{--rc:var(--rare)}.r-epic{--rc:var(--epic)}.r-legendary{--rc:var(--legendary)}.r-mythic{--rc:var(--mythic)}
+.r-trash{--rc:var(--trash)}.r-common{--rc:var(--common)}.r-uncommon{--rc:var(--uncommon)}.r-rare{--rc:var(--rare)}.r-legendary{--rc:var(--legendary)}.r-mythic{--rc:var(--mythic)}
 .card.r-rare{box-shadow:0 0 1.6rem -.2rem var(--rc)}
-.card.r-epic{box-shadow:0 0 2.2rem -.1rem var(--rc)}
 .card.r-legendary{box-shadow:0 0 2.8rem 0 var(--rc)}
 .card.r-mythic{box-shadow:0 0 3.4rem .1rem var(--rc)}
 .card.r-legendary::after,.card.r-mythic::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-120%);animation:sweep 2.6s ease-in-out infinite;pointer-events:none}
@@ -465,12 +470,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 <script>
 /* ═══ CONFIG ═══ */
 const CATS=[["strength","Strength","STR"],["iq","IQ","IQ"],["durability","Durability","DUR"],["speed","Speed","SPD"],["ability","Ability","ABL"]];
+const STAT_MAX=200;
+/* Target share of the roster per tier (bottom→top): Trash 28%, Common 34%, Uncommon 22%, Rare 10%, Legendary 4.5%, Mythic 1.5% */
 const RARITIES=[
-  {key:"common",   label:"Common",   q:0,    color:"#8f9acb"},
-  {key:"uncommon", label:"Uncommon", q:.50,  color:"#46d68a"},
-  {key:"rare",     label:"Rare",     q:.72,  color:"#4aa8ff", flash:"rgba(74,168,255,.25)"},
-  {key:"epic",     label:"Epic",     q:.88,  color:"#b980ff", flash:"rgba(185,128,255,.33)"},
-  {key:"legendary",label:"Legendary",q:.95,  color:"#ffc83d", flash:"rgba(255,200,61,.38)"},
+  {key:"trash",    label:"Trash",    q:0,    color:"#6b7280"},
+  {key:"common",   label:"Common",   q:.28,  color:"#8f9acb"},
+  {key:"uncommon", label:"Uncommon", q:.62,  color:"#46d68a"},
+  {key:"rare",     label:"Rare",     q:.84,  color:"#4aa8ff", flash:"rgba(74,168,255,.25)"},
+  {key:"legendary",label:"Legendary",q:.94,  color:"#ffc83d", flash:"rgba(255,200,61,.38)"},
   {key:"mythic",   label:"Mythic",   q:.985, color:"#ff5470", flash:"rgba(255,84,112,.45)"}
 ];
 const WEIGHT_EXP=.6, REPEAT_DAMP=.5;
@@ -500,9 +507,9 @@ const foilChip=ch=>`<span class="foilchip r-${getRarity(ch).key}">${getRarity(ch
 function weightOf(ch){
   let w=Math.pow(UNIS[ch.universe],-WEIGHT_EXP);
   if(!S.universe)w*=Math.pow(REPEAT_DAMP,S.seen[ch.universe]||0);
-  // Luck increases the relative weight of higher-rarity / higher-stat characters.
-  const luck=Math.max(0,Math.min(100,S.luck||0))/100;
-  if(luck>0){
+  // Positive luck favours higher rarities; negative luck favours lower ones.
+  const luck=Math.max(-100,Math.min(100,S.luck||0))/100;
+  if(luck!==0){
     const rarityScore=getRarity(ch).q||0;
     w*=Math.pow(1+rarityScore*7,luck);
   }
@@ -1041,7 +1048,7 @@ function openDevPanel(){
       <input class="dev-inp" id="dv-img" placeholder="Image URL (optional)" style="flex:3">
     </div>
     <div class="dev-stat-grid">
-      ${CATS.map(c=>`<div class="dev-stat-row"><label>${c[1]}</label><input class="dev-inp" id="dv-${c[0]}" type="number" min="1" max="100" placeholder="1–100"></div>`).join("")}
+      ${CATS.map(c=>`<div class="dev-stat-row"><label>${c[1]}</label><input class="dev-inp" id="dv-${c[0]}" type="number" min="1" max="200" placeholder="1–200"></div>`).join("")}
     </div>
     <div class="dev-row">
       <button class="dev-btn go" id="dv-add-go" style="flex:1">+ Add to Roster</button>
@@ -1165,7 +1172,7 @@ function openDevPanel(){
     const stats={};
     for(const c of CATS){
       const v=parseInt(document.getElementById("dv-"+c[0]).value);
-      if(isNaN(v)||v<1||v>100)return msg("dv-add-msg",`${c[1]} must be 1–100`,"err");
+      if(isNaN(v)||v<1||v>STAT_MAX)return msg("dv-add-msg",`${c[1]} must be 1–${STAT_MAX}`,"err");
       stats[c[0]]=v;
     }
     if(CHARS.find(c=>c.name.toLowerCase()===nm.toLowerCase()))
@@ -1243,7 +1250,7 @@ async function init(){
 /* ═══ TITLE ═══ */
 function title(){
   closeLookup(true);
-  const hi=shuffleArr(CHARS.filter(c=>getRarity(c).q>=.72&&c.image));
+  const hi=shuffleArr(CHARS.filter(c=>RARITIES.indexOf(getRarity(c))>=3&&c.image));
   const pick=[hi[0],hi[1],hi[2]].filter(Boolean);
   while(pick.length<3)pick.push(CHARS[rnd(CHARS.length)]);
   $(`<div class="center">
@@ -1284,42 +1291,63 @@ function universePicker(){
 }
 
 /* ═══ PRE-GAME OPTIONS ═══ */
-function gameSetup(mode,universe){
-  const opts={iconsOnly:false,luck:0};
+function gameSetup(mode,universe,prev){
+  const uniList=Object.keys(UNIS).sort((a,b)=>a.localeCompare(b));
+  const opts={iconsOnly:prev?prev.iconsOnly:false,luck:prev?prev.luck:0,unis:new Set(prev&&prev.unis?prev.unis:uniList)};
+  const need=(mode==="four"?4:mode==="solo"?1:2)*5;
   const modeName=mode==="universe"?`Universe draft · ${esc(universe)}`:MODES.find(m=>m[0]===mode)[1];
+  const hasImg=c=>c.image&&String(c.image).trim();
+  const uniCard=mode==="universe"?"":`<div class="setup-card">
+        <div class="luck-head"><div><div class="setup-title d">Universes</div><div class="setup-desc">Tap to enable or disable. Disabled universes can't roll.</div></div><div class="luck-value" id="uni-count"></div></div>
+        <div class="setup-btns"><button class="btn ghost d" id="uni-all">All on</button><button class="btn ghost d" id="uni-none">All off</button></div>
+        <div class="chips">${uniList.map(u=>`<button class="uchip" data-u="${esc(u)}">${esc(u)}<small>${UNIS[u]}</small></button>`).join("")}</div>
+      </div>`;
   $(`<div class="head d">Game settings</div>
     <p class="muted" style="text-align:center;font-size:1.2rem;flex-shrink:0">Customize this match before it begins.</p>
     <div class="scroll"><div class="setup-wrap">
+      ${uniCard}
       <div class="setup-card">
         <div class="setup-toggle" id="icons-toggle" role="switch" aria-checked="false" tabindex="0">
-          <div><div class="setup-title d">Characters with images only</div><div class="setup-desc">Only characters with an image assigned in the character data will be eligible to roll. Characters without images are removed from this match.</div></div>
+          <div><div class="setup-title d">Characters with images only</div><div class="setup-desc">Only characters with an image can roll. Characters without images are removed from this match.</div></div>
           <div class="switch" id="icons-switch"></div>
         </div>
       </div>
       <div class="setup-card">
-        <div class="luck-head"><div><div class="setup-title d">Increase luck</div><div class="setup-desc">Boost the odds of rolling higher-rarity, higher-stat characters.</div></div><div class="luck-value" id="luck-value">0%</div></div>
-        <input class="luck-slider" id="luck-slider" type="range" min="0" max="100" step="5" value="0" aria-label="Luck boost">
-        <div style="display:flex;justify-content:space-between;color:var(--dim);font-size:1rem"><span>Normal odds</span><span>Maximum luck</span></div>
+        <div class="luck-head"><div><div class="setup-title d">Luck</div><div class="setup-desc">Right: better odds of high rarities. Left: worse odds, more Trash.</div></div><div class="luck-value" id="luck-value">0%</div></div>
+        <input class="luck-slider" id="luck-slider" type="range" min="-100" max="100" step="5" value="${opts.luck}" aria-label="Luck">
+        <div style="display:flex;justify-content:space-between;color:var(--dim);font-size:1rem"><span>Cursed −100%</span><span>Normal</span><span>Blessed +100%</span></div>
       </div>
-      <div class="setup-card"><div class="setup-title d">${modeName}</div><div class="setup-desc">These settings apply to this game only.</div></div>
+      <div class="setup-card"><div class="setup-title d">${modeName}</div><div class="setup-desc" id="pool-info"></div></div>
     </div></div>
     <div class="setup-actions"><button class="btn ghost d" id="setup-back">Back</button><button class="btn d" id="setup-start">Start game</button></div>`);
-  const toggle=document.getElementById("icons-toggle"),sw=document.getElementById("icons-switch");
-  const setIcons=value=>{opts.iconsOnly=value;sw.classList.toggle("on",value);toggle.setAttribute("aria-checked",String(value));};
-  const flip=()=>setIcons(!opts.iconsOnly);
+  const toggle=document.getElementById("icons-toggle"),sw=document.getElementById("icons-switch"),start=document.getElementById("setup-start");
+  const eligible=()=>CHARS.filter(c=>(!universe||c.universe===universe)&&(mode==="universe"||opts.unis.has(c.universe))&&(!opts.iconsOnly||hasImg(c))).length;
+  const refresh=()=>{
+    sw.classList.toggle("on",opts.iconsOnly);toggle.setAttribute("aria-checked",String(opts.iconsOnly));
+    document.querySelectorAll(".uchip").forEach(b=>b.classList.toggle("on",opts.unis.has(b.dataset.u)));
+    const uc=document.getElementById("uni-count");if(uc)uc.textContent=opts.unis.size+"/"+uniList.length;
+    const n=eligible(),ok=n>=need;
+    document.getElementById("pool-info").innerHTML=`${n} fighters eligible.`+(ok?" These settings apply to this game only.":` <b style="color:#ff8080">Need at least ${need} — enable more universes or turn off images-only.</b>`);
+    start.disabled=!ok;start.style.opacity=ok?1:.4;
+    document.getElementById("luck-value").textContent=(opts.luck>0?"+":opts.luck<0?"−":"")+Math.abs(opts.luck)+"%";
+  };
+  const flip=()=>{opts.iconsOnly=!opts.iconsOnly;refresh()};
   toggle.onclick=flip;
   toggle.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();flip();}};
-  const slider=document.getElementById("luck-slider"),value=document.getElementById("luck-value");
-  slider.oninput=()=>{opts.luck=+slider.value;value.textContent=opts.luck+"%";};
+  document.querySelectorAll(".uchip").forEach(b=>b.onclick=()=>{const u=b.dataset.u;opts.unis.has(u)?opts.unis.delete(u):opts.unis.add(u);refresh()});
+  const all=document.getElementById("uni-all"),none=document.getElementById("uni-none");
+  if(all){all.onclick=()=>{uniList.forEach(u=>opts.unis.add(u));refresh()};none.onclick=()=>{opts.unis.clear();refresh()}}
+  document.getElementById("luck-slider").oninput=e=>{opts.luck=+e.target.value;refresh()};
   document.getElementById("setup-back").onclick=()=>mode==="universe"?universePicker():modeSelect();
-  document.getElementById("setup-start").onclick=()=>newGame(mode,universe,opts);
+  start.onclick=()=>{if(eligible()>=need)newGame(mode,universe,opts)};
+  refresh();
 }
 
 /* ═══ GAME ═══ */
 function newGame(mode,universe,opts={}){
   const n=mode==="four"?4:mode==="solo"?1:2;
-  S={mode,universe:universe||null,n,total:n*5,turn:0,seen:{},nextRoll:null,iconsOnly:!!opts.iconsOnly,luck:Math.max(0,Math.min(100,+opts.luck||0)),
-     pool:CHARS.filter(c=>(!universe||c.universe===universe)&&(!opts.iconsOnly||(c.image&&String(c.image).trim()))),teams:Array.from({length:n},()=>({}))};
+  S={mode,universe:universe||null,n,total:n*5,turn:0,seen:{},nextRoll:null,iconsOnly:!!opts.iconsOnly,luck:Math.max(-100,Math.min(100,+opts.luck||0)),opts,
+     pool:CHARS.filter(c=>(!universe||c.universe===universe)&&(!opts.unis||opts.unis.has(c.universe))&&(!opts.iconsOnly||(c.image&&String(c.image).trim()))),teams:Array.from({length:n},()=>({}))};
   turnScreen();
 }
 const modeChip=()=>S.mode==="cursed"?`<span class="chip curse">Cursed · lowest wins</span>`:`<span class="chip">${S.universe?esc(S.universe):MODES.find(m=>m[0]===S.mode)[1]}</span>`;
@@ -1346,7 +1374,7 @@ function turnScreen(){
 /* ═══ ROLL ═══ */
 function roll(p){
   const got=drawOne();
-  const src=S.universe?S.pool.concat(got):CHARS;
+  const src=S.pool.concat(got);
   $(`<div class="c${p+1}" style="display:contents">${topBar()}
     <div class="center"><div style="width:100%;max-width:26rem"><div class="card spin" id="card">
       <div id="av"></div><div><div class="nm d" id="nm">Rolling…</div><div class="src" id="sr">&nbsp;</div></div>
@@ -1389,9 +1417,9 @@ function assign(p,ch){
 /* ═══ SOLO ═══ */
 function soloResult(){
   const t=S.teams[0],tot=CATS.reduce((s,c)=>s+t[c[0]][c[0]],0),a=tot/5;
-  const g=a>=90?["S","#ff5470"]:a>=80?["A","#ffc83d"]:a>=70?["B","#b980ff"]:a>=60?["C","#4aa8ff"]:a>=50?["D","#46d68a"]:["F","#8f9acb"];
+  const g=a>=170?["S","#ff5470"]:a>=145?["A","#ffc83d"]:a>=120?["B","#4aa8ff"]:a>=95?["C","#46d68a"]:a>=70?["D","#8f9acb"]:["F","#6b7280"];
   let best=0,isBest=false;
-  try{best=+localStorage.getItem("mb_solo_best")||0;if(tot>best){localStorage.setItem("mb_solo_best",tot);isBest=best>0;best=tot}}catch(e){}
+  try{best=+localStorage.getItem("mb_solo_best_v2")||0;if(tot>best){localStorage.setItem("mb_solo_best_v2",tot);isBest=best>0;best=tot}}catch(e){}
   burstMid(g[1],25);
   $(`${topBar()}
   <div class="solo-top"><div class="big d">${tot}</div>
@@ -1422,7 +1450,7 @@ function battle(){
     setTimeout(()=>{
       const b=document.getElementById("b"+i);if(!b)return;
       b.classList.add("show");b.scrollIntoView({behavior:"smooth",block:"center"});
-      b.querySelectorAll(".bar s").forEach(s=>s.style.width=s.dataset.w+"%");
+      b.querySelectorAll(".bar s").forEach(s=>s.style.width=Math.min(100,s.dataset.w/STAT_MAX*100)+"%");
       setTimeout(()=>{b.classList.add("fired");burstMid("#ffc83d",12)},600);
       setTimeout(()=>{
         win[i].forEach((w,pi)=>{if(w)wins[pi]++});
@@ -1442,7 +1470,7 @@ function battle(){
       `<div class="sub">${wins.map((w,i)=>`${pn(i)}: ${w} categories · ${totals[i]} total`).join("<br>")}</div>
       ${cur?`<div style="color:var(--curse);font-size:1.15rem">The lowest stats took it.</div>`:""}
       <div class="row-btns"><button class="btn sm d" id="again">Play again</button><button class="btn ghost d" id="menu">Menu</button></div>`;
-    document.getElementById("again").onclick=()=>newGame(S.mode,S.universe);
+    document.getElementById("again").onclick=()=>newGame(S.mode,S.universe,S.opts);
     document.getElementById("menu").onclick=title;
     final.scrollIntoView({behavior:"smooth",block:"end"});
   },450+CATS.length*ROW_MS+1300);
